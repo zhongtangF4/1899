@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>反诈提醒 · 冷幽默风格</title>
+    <style>
+        /* 极简重置 + 冷幽默基调：克制、干净、几乎没有装饰 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #eef2f5;   /* 非常浅的灰蓝底，干净冷淡 */
+            font-family: system-ui, -apple-system, 'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* 主容器：极简，无任何多余卡片修饰 */
+        .stage {
+            position: relative;
+            width: 100%;
+            max-width: 1000px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: transparent;
+        }
+
+        /* ---------- 小人区域 ---------- */
+        .character-wrapper {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 20px;
+            z-index: 20;
+            /* 初始完全透明且缩小，为弹出做准备 */
+            opacity: 0;
+            transform: scale(0.3) translateY(60px);
+            transition: none;
+        }
+
+        /* 弹出动画：干净、稍带一点弹性但不过分卡通 */
+        .character-wrapper.pop-out {
+            animation: soberPop 0.55s cubic-bezier(0.2, 0.95, 0.4, 1.05) forwards;
+        }
+
+        @keyframes soberPop {
+            0% {
+                opacity: 0;
+                transform: scale(0.3) translateY(70px);
+            }
+            50% {
+                opacity: 1;
+                transform: scale(1.02) translateY(-6px);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        /* 小人图片：简洁，无圆角过于可爱，方正一点 */
+        .character-img {
+            max-width: 240px;
+            width: 100%;
+            height: auto;
+            background: transparent;
+            display: block;
+            object-fit: contain;
+            filter: drop-shadow(0 2px 6px rgba(0,0,0,0.08));
+        }
+
+        /* 小人消失动画：干净淡出 + 轻微上浮 */
+        .character-wrapper.fade-out {
+            animation: vanishPlain 0.5s forwards !important;
+        }
+
+        @keyframes vanishPlain {
+            0% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+            100% {
+                opacity: 0;
+                transform: scale(0.85) translateY(-20px);
+                visibility: hidden;
+            }
+        }
+
+        /* ---------- 文字滚动容器：固定层，从底部到顶部 ---------- */
+        .text-scroll-area {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;    /* 让文字不干扰交互，且不产生滚动条问题 */
+            z-index: 25;
+            overflow: hidden;
+            visibility: hidden;      /* 初始不可见，文字动画时显示 */
+        }
+
+        /* 滚动文本块：绝对定位，初始在屏幕底部之外，匀速上移到顶部之外 */
+        /* 关键修改：所有文字严格居中对齐在同一中轴线上 */
+        .moving-text {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: -200px;          /* 从屏幕底部下方开始 */
+            width: 90%;
+            max-width: 700px;
+            text-align: center;      /* 文字水平居中 */
+            font-family: 'Courier New', 'SF Mono', 'Menlo', monospace;
+            font-size: 1.2rem;
+            line-height: 1.8;        /* 增加行高让每行间距舒适 */
+            color: #1e2a32;
+            background: transparent;
+            padding: 1rem 1.5rem;
+            font-weight: 450;
+            white-space: pre-wrap;
+            word-break: break-word;
+            pointer-events: none;
+        }
+
+        /* 每一行都用块级元素，确保居中 */
+        .moving-text > div {
+            display: block;
+            width: 100%;
+            text-align: center;
+        }
+
+        /* 简单分隔线极细，居中显示 */
+        .line-break {
+            width: 40px;
+            height: 1px;
+            background: #bbb;
+            margin: 12px auto;
+        }
+
+        /* 匀速移动关键帧：从底部下方移动到顶部上方 (25秒线性) */
+        @keyframes scrollUpLinear {
+            0% {
+                bottom: -200px;
+                opacity: 1;
+            }
+            100% {
+                bottom: 100vh;      /* 移动到视口顶部以上 */
+                opacity: 0.9;
+            }
+        }
+
+        /* ---------- 最终底图区域 (极简无动画，干净展示) ---------- */
+        .final-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            background-color: #f2f4f7;   /* 纯灰底后备 */
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.6s ease;
+            pointer-events: auto;
+        }
+
+        .final-bg.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .final-bg-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        /* 手机端字体稍微调小依然冷感 */
+        @media (max-width: 650px) {
+            .moving-text {
+                font-size: 0.95rem;
+                width: 92%;
+                padding: 0.5rem 1rem;
+            }
+            .character-img {
+                max-width: 180px;
+            }
+        }
+
+        /* 避免页面滚动条抖动 */
+        body {
+            overflow-x: hidden;
+        }
+    </style>
+</head>
+<body>
+<div class="stage">
+    <!-- 小人区域：图片由用户放入 -->
+    <div class="character-wrapper" id="characterWrap">
+        <img class="character-img" id="characterImage" 
+             src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' fill='%23d9e2e8'/%3E%3Ccircle cx='100' cy='85' r='30' fill='%2395a5b3'/%3E%3Crect x='70' y='130' width='60' height='45' fill='%237f8c99'/%3E%3C/svg%3E"
+             alt="简洁小人占位">
+        <!-- 提示：上面的占位图只是一个中性灰色剪影，务必替换为你自己的小人图片 -->
+    </div>
+</div>
+
+<!-- 文字滑动容器：从底部移动到顶部，每个文字块独立成行，居中对齐 -->
+<div class="text-scroll-area" id="textScrollArea">
+    <div class="moving-text" id="movingTextBlock">
+        <div>盖勒特·格林德沃</div>
+        <div>与</div>
+        <div>阿不思·珀西瓦尔·伍尔弗里克·布赖恩·邓不利多</div>
+        <div class="line-break"></div>
+        <div>提醒您</div>
+        <div>谨防电信诈骗，人人有责</div>
+        <div>陌生链接勿点接，陌生软件勿下载</div>
+        <div>否则您的加隆、西可、纳特会转移到其他人的钱袋里呢</div>
+    </div>
+</div>
+
+<!-- 最终底图（用户放入）-->
+<div class="final-bg" id="finalBg">
+    <img class="final-bg-img" id="finalBgImg" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 900'%3E%3Crect width='1600' height='900' fill='%23ced4da'/%3E%3Ctext x='800' y='450' font-size='32' fill='%23455a64' text-anchor='middle'%3E请放入底图%3C/text%3E%3C/svg%3E" alt="底图">
+</div>
+
+<script>
+    (function() {
+        // =======================  用户配置区域 =======================
+        // 【必改】1. 你的小人图片路径 (稍后放入)
+        const userCharacterImage = null;   // 例如: "./images/my_little_person.png" 或 "character.jpg"
+        // 【必改】2. 你的最终底图路径 (宣传背景底图)
+        const userFinalBgImage = null;      // 例如: "./images/bg_warning.png" 或 "background.jpg"
+        
+        // DOM 元素
+        const characterWrap = document.getElementById('characterWrap');
+        const characterImg = document.getElementById('characterImage');
+        const textScrollArea = document.getElementById('textScrollArea');
+        const movingText = document.getElementById('movingTextBlock');
+        const finalBgDiv = document.getElementById('finalBg');
+        const finalBgImgElem = document.getElementById('finalBgImg');
+        
+        // 替换用户图片
+        if (userCharacterImage && userCharacterImage.trim() !== "") {
+            characterImg.src = userCharacterImage;
+        } else {
+            console.log("📌 提示: 请将小人图片的路径赋值给 userCharacterImage (例如 './myavatar.png')，或者直接修改 #characterImage 的 src。");
+            // 占位图加载失败情况简易处理
+            characterImg.onerror = function() {
+                this.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' fill='%23b9c7d1'/%3E%3Ctext x='100' y='115' font-size='24' text-anchor='middle' fill='%233d4f5c'%3E○%3C/text%3E%3C/svg%3E";
+            };
+        }
+        
+        if (userFinalBgImage && userFinalBgImage.trim() !== "") {
+            finalBgImgElem.src = userFinalBgImage;
+        } else {
+            console.log("🖼️ 提示: 请将底图路径赋值给 userFinalBgImage，或者直接修改 #finalBgImg 的 src。");
+            finalBgImgElem.onerror = function() {
+                this.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 600'%3E%3Crect width='800' height='600' fill='%23a0abb5'/%3E%3Ctext x='400' y='300' font-size='28' fill='%232d3e45' text-anchor='middle'%3E底图区域%3C/text%3E%3C/svg%3E";
+            };
+        }
+        
+        // 流程控制锁，保证一次执行
+        let isSequenceActive = false;
+        let activeTimeouts = [];
+        
+        function clearTimeouts() {
+            for (let id of activeTimeouts) clearTimeout(id);
+            activeTimeouts = [];
+        }
+        
+        // 步骤1: 小人弹出动画
+        function showCharacterPop() {
+            return new Promise((resolve) => {
+                if (!characterWrap) return resolve();
+                // 复位样式
+                characterWrap.classList.remove('pop-out', 'fade-out');
+                void characterWrap.offsetWidth;
+                characterWrap.classList.add('pop-out');
+                const onAnimEnd = () => {
+                    characterWrap.classList.remove('pop-out');
+                    resolve();
+                };
+                characterWrap.addEventListener('animationend', onAnimEnd, { once: true });
+                // 后备
+                const timer = setTimeout(() => {
+                    characterWrap.classList.remove('pop-out');
+                    resolve();
+                }, 550);
+                activeTimeouts.push(timer);
+            });
+        }
+        
+        // 步骤2: 小人消失动画
+        function vanishCharacter() {
+            return new Promise((resolve) => {
+                if (!characterWrap) return resolve();
+                characterWrap.classList.add('fade-out');
+                const onEnd = () => {
+                    characterWrap.style.display = 'none';
+                    characterWrap.classList.remove('fade-out');
+                    resolve();
+                };
+                characterWrap.addEventListener('animationend', onEnd, { once: true });
+                const timer = setTimeout(() => {
+                    if (characterWrap) characterWrap.style.display = 'none';
+                    resolve();
+                }, 500);
+                activeTimeouts.push(timer);
+            });
+        }
+        
+        // 步骤3: 文字从底部移动到顶部 (匀速25秒)
+        function startTextScroll() {
+            return new Promise((resolve) => {
+                // 让文本容器可见
+                textScrollArea.style.visibility = 'visible';
+                const textElem = movingText;
+                // 清除之前的动画
+                textElem.style.animation = 'none';
+                void textElem.offsetHeight;
+                // 设置匀速向上移动25秒，linear，从底部移动到顶部之外
+                textElem.style.animation = `scrollUpLinear 25s linear forwards`;
+                
+                // 25秒后文字移动结束，然后需要淡出/隐藏文字容器（文字消失）
+                const moveDuration = 25000; // 25秒 (与上面动画时长一致)
+                const timerEnd = setTimeout(() => {
+                    // 动画结束后，让文字区域立即隐藏（文字消失）
+                    textScrollArea.style.visibility = 'hidden';
+                    textElem.style.animation = '';
+                    resolve();
+                }, moveDuration);
+                activeTimeouts.push(timerEnd);
+            });
+        }
+        
+        // 步骤4: 展示最终底图 (文字消失后底图出现)
+        function showFinalBackground() {
+            return new Promise((resolve) => {
+                finalBgDiv.classList.add('show');
+                // 给予轻微过渡时间完成显现
+                setTimeout(resolve, 300);
+            });
+        }
+        
+        // 主流程: 弹出小人 → 停留一小段时间 → 小人消失 → 文字从底部匀速移动到顶部(25秒) → 文字消失 → 显示底图
+        async function runColdHumorSequence() {
+            if (isSequenceActive) return;
+            isSequenceActive = true;
+            clearTimeouts();
+            
+            // 1. 小人跳出来动画
+            await showCharacterPop();
+            
+            // 小人停留时间: 1.8秒，让人看到这个简洁小人
+            await new Promise(resolve => {
+                const t = setTimeout(resolve, 1800);
+                activeTimeouts.push(t);
+            });
+            
+            // 2. 小人消失
+            await vanishCharacter();
+            
+            // 稍微等待一点点再开始文字滑动，更自然
+            await new Promise(resolve => {
+                const t = setTimeout(resolve, 150);
+                activeTimeouts.push(t);
+            });
+            
+            // 3. 文字从底部移动到顶部，耗时25秒，匀速移动
+            await startTextScroll();
+            
+            // 4. 文字彻底消失后，展示底图
+            await showFinalBackground();
+            
+            isSequenceActive = false;
+        }
+        
+        // 页面加载完成后启动流程
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                runColdHumorSequence();
+            }, 200);
+        });
+        
+        console.log("✔ 冷幽默反诈页面已启动 | 小人跳出 → 文字25秒缓慢上移 → 底图展示");
+        console.log("📁 请替换小人图片: 修改 userCharacterImage 变量或 #characterImage 的src");
+        console.log("🖼️ 请替换最终底图: 修改 userFinalBgImage 变量或 #finalBgImg 的src");
+    })();
+</script>
+</body>
+</html>
